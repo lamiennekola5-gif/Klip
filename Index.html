@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>Klip — Kinshasa</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #151922;
+      --text: #f4f6fb;
+      --muted: #9aa3b2;
+      --accent: #ff4d6d;
+      --gold: #f5b942;
+      --border: rgba(255,255,255,0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
+    .app { width: 100%; max-width: 430px; min-height: 100vh; display: flex; flex-direction: column; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+    header { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(11,13,18,0.94); backdrop-filter: blur(8px); z-index: 10; }
+    .logo { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.4px; }
+    .lang-box { display: flex; gap: 6px; align-items: center; }
+    select, button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; font-size: 0.85rem; }
+    .stories { display: flex; gap: 12px; padding: 12px 14px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+    .story { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; font-size: 0.75rem; color: var(--muted); }
+    .avatar { width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--gold)); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #0b0d12; }
+    .feed { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .klip-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .video-box { height: 290px; background: radial-gradient(circle at top, #283044, #10131a); display: flex; flex-direction: column; justify-content: space-between; padding: 14px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: rgba(245,185,66,0.18); color: var(--gold); border: 1px solid rgba(245,185,66,0.45); padding: 4px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .report-btn { background: rgba(255,77,109,0.18); color: #ff8fa3; border: 1px solid rgba(255,77,109,0.45); }
+    .caption { font-size: 0.95rem; line-height: 1.35; }
+    .actions { display: flex; gap: 8px; padding: 10px 14px; }
+    .actions button { flex: 1; }
+    .chat { padding: 14px; display: none; flex-direction: column; gap: 10px; flex: 1; }
+    .chat.active { display: flex; }
+    .msg { background: var(--card); border: 1px solid var(--border); padding: 10px 12px; border-radius: 12px; font-size: 0.9rem; }
+    .chat-form { display: flex; gap: 8px; margin-top: auto; }
+    .chat-form input { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    nav { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--border); position: sticky; bottom: 0; background: var(--bg); }
+    nav button { border: none; border-radius: 0; padding: 13px; font-weight: 600; }
+    nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    .toast { position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%); background: #1e2636; border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; display: none; z-index: 20; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">Klip</div>
+      <div class="lang-box">
+        <select id="langSelect" aria-label="Language"></select>
+      </div>
+    </header>
+
+    <section class="stories" id="stories"></section>
+
+    <main class="feed" id="feedView"></main>
+
+    <section class="chat" id="chatView">
+      <div id="messages" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" required />
+        <button type="submit" id="sendBtn"></button>
+      </form>
+    </main>
+
+    <nav>
+      <button id="tabFeed" class="active"></button>
+      <button id="tabChat"></button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const I18N = {
+      fr: {
+        founder: "Fondateur",
+        report: "Signaler",
+        like: "J'aime",
+        share: "Partager",
+        feedTab: "Fil Klip",
+        chatTab: "Messages",
+        placeholder: "Écrire un message aux créateurs...",
+        send: "Envoyer",
+        reported: "Signalement enregistré.",
+        copied: "Lien copié pour WhatsApp.",
+        cat_music: "Musique",
+        cat_dance: "Danse",
+        klips: [
+          { creator: "@ndjili_beats", cat: "cat_music", text: "Session studio à Kinshasa — nouveau son dispo bientôt." },
+          { creator: "@gombe_move", cat: "cat_dance", text: "Répétition choré avant le week-end, qui valide ?" }
+        ]
+      },
+      en: {
+        founder: "Founder",
+        report: "Report",
+        like: "Like",
+        share: "Share",
+        feedTab: "Klip Feed",
+        chatTab: "Messages",
+        placeholder: "Write a message to creators...",
+        send: "Send",
+        reported: "Report submitted.",
+        copied: "Link copied for WhatsApp.",
+        cat_music: "Music",
+        cat_dance: "Dance",
+        klips: [
+          { creator: "@ndjili_beats", cat: "cat_music", text: "Kinshasa studio session — new track dropping soon." },
+          { creator: "@gombe_move", cat: "cat_dance", text: "Weekend dance rehearsal, who's in?" }
+        ]
+      },
+      es: {
+        founder: "Fundador",
+        report: "Reportar",
+        like: "Me gusta",
+        share: "Compartir",
+        feedTab: "Feed Klip",
+        chatTab: "Mensajes",
+        placeholder: "Escribe un mensaje a los creadores...",
+        send: "Enviar",
+        reported: "Reporte registrado.",
+        copied: "Enlace copiado para WhatsApp.",
+        cat_music: "Música",
+        cat_dance: "Baile",
+        klips: [
+          { creator: "@ndjili_beats", cat: "cat_music", text: "Sesión de estudio en Kinshasa — nuevo tema pronto." },
+          { creator: "@gombe_move", cat: "cat_dance", text: "Ensayo de baile para el finde, ¿quién se suma?" }
+        ]
+      }
+    };
+
+    const EXTRA_LANGS = ["fr", "en", "es", "ln", "sw", "pt", "ar"];
+    const langSelect = document.getElementById("langSelect");
+    const toast = document.getElementById("toast");
+    let currentLang = "fr";
+    let likes = [12, 28];
+    let messages = ["Kinshasa Creators: Bienvenue sur la bêta Klip !"];
+
+    function detectLang() {
+      const nav = (navigator.language || "fr").slice(0, 2).toLowerCase();
+      return nav;
+    }
+
+    function getDict(code) {
+      return I18N[code] || I18N.fr;
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => (toast.style.display = "none"), 2000);
+    }
+
+    function buildLangOptions() {
+      const display = typeof Intl !== "undefined" && Intl.DisplayNames
+        ? new Intl.DisplayNames([currentLang, "fr", "en"], { type: "language" })
+        : null;
+      langSelect.innerHTML = "";
+      EXTRA_LANGS.forEach((code) => {
+        const opt = document.createElement("option");
+        opt.value = code;
+        const label = display ? (display.of(code) || code.toUpperCase()) : code.toUpperCase();
+        const tag = I18N[code] ? "" : " (auto)";
+        opt.textContent = `${code.toUpperCase()} · ${label}${tag}`;
+        if (code === currentLang) opt.selected = true;
+        langSelect.appendChild(opt);
+      });
+    }
+
+    function render() {
+      const d = getDict(currentLang);
+      document.documentElement.lang = currentLang;
+      buildLangOptions();
+
+      document.getElementById("stories").innerHTML = ["Limete", "Gombe", "Bandale", "Kasa"]
+        .map((name, i) => `<div class="story"><div class="avatar">K${i + 1}</div><span>${name}</span></div>`)
+        .join("");
+
+      document.getElementById("feedView").innerHTML = d.klips
+        .map((k, idx) => `
+          <article class="klip-card">
+            <div class="video-box">
+              <div class="top-row">
+                <span class="badge">★ ${d.founder}</span>
+                <button class="report-btn" onclick="reportKlip()">${d.report}</button>
+              </div>
+              <div>
+                <div style="font-weight:700;margin-bottom:4px;">${k.creator} · ${d[k.cat] || k.cat}</div>
+                <p class="caption">${k.text}</p>
+              </div>
+            </div>
+            <div class="actions">
+              <button onclick="likeKlip(${idx})">♥ ${d.like} (${likes[idx]})</button>
+              <button onclick="shareKlip()">↗ ${d.share}</button>
+            </div>
+          </article>
+        `)
+        .join("");
+
+      document.getElementById("tabFeed").textContent = d.feedTab;
+      document.getElementById("tabChat").textContent = d.chatTab;
+      document.getElementById("chatInput").placeholder = d.placeholder;
+      document.getElementById("sendBtn").textContent = d.send;
+
+      document.getElementById("messages").innerHTML = messages
+        .map((m) => `<div class="msg">${m}</div>`)
+        .join("");
+    }
+
+    window.likeKlip = (i) => { likes[i] += 1; render(); };
+    window.reportKlip = () => showToast(getDict(currentLang).reported);
+    window.shareKlip = () => {
+      navigator.clipboard?.writeText(location.href).catch(() => {});
+      showToast(getDict(currentLang).copied);
+    };
+
+    document.getElementById("tabFeed").onclick = () => {
+      document.getElementById("feedView").style.display = "flex";
+      document.getElementById("chatView").classList.remove("active");
+      document.getElementById("tabFeed").classList.add("active");
+      document.getElementById("tabChat").classList.remove("active");
+    };
+
+    document.getElementById("tabChat").onclick = () => {
+      document.getElementById("feedView").style.display = "none";
+      document.getElementById("chatView").classList.add("active");
+      document.getElementById("tabChat").classList.add("active");
+      document.getElementById("tabFeed").classList.remove("active");
+    };
+
+    document.getElementById("chatForm").onsubmit = (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      if (!input.value.trim()) return;
+      messages.push(input.value.trim());
+      input.value = "";
+      render();
+    };
+
+    langSelect.onchange = (e) => { currentLang = e.target.value; render(); };
+
+    currentLang = detectLang();
+    render();
+  </script>
+</body>
+</html>
